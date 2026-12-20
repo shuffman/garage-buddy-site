@@ -159,6 +159,7 @@ def build(releases):
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<!--email_off-->
 
 <nav>
 {nav}
@@ -177,6 +178,7 @@ def build(releases):
   An <a href="https://odhllc.com">ODH LLC</a> app.</p>
 </footer>
 
+<!--/email_off-->
 </body>
 </html>
 """

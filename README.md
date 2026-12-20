@@ -159,8 +159,13 @@ Pages the records had to be DNS-only; that rule no longer applies.) The
 GitHub-era records are saved in
 `~/Backups/garage-buddy-app-dns-2026-12-20.json`.
 
-The zone has Cloudflare's Email Obfuscation on, which rewrites the `mailto:`
-links on the support page into a script-decoded link.
+Cloudflare's Email Obfuscation would rewrite the `mailto:` links (the support
+page is the App Store Support URL) into script-decoded links that show
+"[email protected]" without JavaScript. It is off in the `garage-buddy.app`
+zone, but on in `carbuddynetwork.com`, which other sites share. So every page
+body is wrapped in `<!--email_off-->` … `<!--/email_off-->`, which Cloudflare
+honours on any zone. `gen_privacy.py` and `gen_release_notes.py` emit the same
+markers; keep them in any new page.
 
 `web.garage-buddy.app` is the separate web app (`garage-buddy-web` Pages
 project), not this site.
