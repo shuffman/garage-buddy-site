@@ -116,90 +116,51 @@ been converted once by hand and was two months behind the policy.
 
 ## Serving
 
-The same `site/` directory is published to **two** places. Both are live;
-neither depends on the other.
+`site/` is served by **Cloudflare Pages**, project `garage-buddy-site`
+(also at `garage-buddy-site.pages.dev`). Moved there from GitHub Pages and
+Railway on 2026-12-20 (hosting migration step 2).
 
-### GitHub Pages — `garage-buddy.app` (primary)
+**Every push to `main` deploys** through `.github/workflows/deploy.yml`, which
+runs `wrangler pages deploy site`. It uses two repo secrets:
+`CLOUDFLARE_API_TOKEN`, an account token limited to *Pages: Write* (named
+"garage-buddy-site GitHub deploy" under Account API tokens), and
+`CLOUDFLARE_ACCOUNT_ID`. To deploy from a laptop instead, run `./deploy.sh`.
 
-`.github/workflows/pages.yml` uploads `site/` on every push to `main`. TLS is
-GitHub's (Let's Encrypt), issued automatically for the custom domain.
+Pages behaviour worth knowing:
 
-The custom domain (`garage-buddy.app`) lives in the **repo's Pages setting**,
-not in the repo contents:
+- Clean URLs need no configuration: `/privacy` serves `privacy.html`, and
+  `/privacy.html` redirects (308) to `/privacy`.
+- `site/404.html` is the not-found page. Without it, Pages would answer every
+  unknown path with the home page and a 200.
+- `site/_headers` sets `X-Content-Type-Options`, `X-Frame-Options` and
+  `Referrer-Policy` on every response. These came from the old Railway
+  `Caddyfile`; GitHub Pages could not set them.
 
-```sh
-gh api -X PUT repos/shuffman/garage-buddy-site/pages -f cname=garage-buddy.app
-```
-
-`site/CNAME` is kept as documentation and is **inert for Actions-based
-deploys** — verified 2026-08-05: three successful deploys with the file present
-left the Pages `cname` setting at `null` until it was set explicitly via the
-API. (The file *is* honoured by the legacy branch build, which is where the
-"just commit a CNAME" advice comes from.)
-
-### Set the domain AFTER DNS points at GitHub
-
-Order matters. If the custom domain is set while DNS still points elsewhere,
-validation fails, GitHub never requests a Let's Encrypt certificate, and it does
-**not** retry on any useful timescale — `https_certificate` stays absent from
-the API response entirely and HTTPS serves GitHub's default cert, failing with
-`no alternative certificate subject name matches target host name`.
-
-Re-`PUT`ting the same `cname` does not fix it. Clear the domain and set it
-again:
-
-```sh
-echo '{"cname":null}' | gh api -X PUT repos/shuffman/garage-buddy-site/pages --input -
-gh api -X PUT repos/shuffman/garage-buddy-site/pages -f cname=garage-buddy.app
-```
-
-The certificate then moves `authorization_pending` → `authorized` → `approved`
-within about a minute. Enable enforcement afterwards with
-`-F https_enforced=true`.
-
-Clean URLs work without configuration: Pages resolves `/privacy` to
-`privacy.html` on its own, so no `try_files` equivalent is needed.
-
-**Pages cannot set HTTP headers.** The `header` block in the `Caddyfile`
-(`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) applies to the
-Railway deploy only — those headers are simply absent on `garage-buddy.app`.
-There is no way to add them on GitHub Pages; moving to Cloudflare Workers
-(`_headers` file) is the only fix if they're ever required.
-
-### Railway + Caddy — `garagebuddy.fulgent.org` (legacy)
-
-Caddy in a container (`Dockerfile` + `Caddyfile`). `try_files` provides clean
-URLs. Railway injects `$PORT`; TLS is handled at Railway's edge, so
-`auto_https` is off.
-
-Local check (needs Docker running):
-
-```sh
-docker build -t gb-site .
-docker run --rm -e PORT=8080 -p 8099:8080 gb-site
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8099/privacy   # expect 200
-```
-
-This deploy is kept because the **App Store Connect privacy and support URLs
-still point at it**. Retire it only after those are switched to
-`garage-buddy.app` and a new build has been reviewed against the new URLs.
+Rollback: in the Cloudflare dashboard, Pages → garage-buddy-site → Deployments,
+roll back to an earlier deployment.
 
 ## Domains
 
-| Domain | Host | DNS |
+All three names are custom domains on the Pages project and serve the same
+site.
+
+| Domain | DNS | Notes |
 |---|---|---|
-| `garage-buddy.app` | GitHub Pages | **Cloudflare** — apex `A`/`AAAA` to GitHub, `www` `CNAME` to `shuffman.github.io` |
-| `garagebuddy.fulgent.org` | Railway | DreamHost — wired with the `register-domain` skill |
+| `garagebuddy.carbuddynetwork.com` | Cloudflare zone `carbuddynetwork.com`, proxied `CNAME` to `garage-buddy-site.pages.dev` | Added 2026-12-20 |
+| `garage-buddy.app`, `www.garage-buddy.app` | Cloudflare zone `garage-buddy.app`, proxied `CNAME`s to `garage-buddy-site.pages.dev` | The App Store privacy and support URLs from version 1.4.1 on |
+| `garagebuddy.fulgent.org` | DreamHost, `CNAME` to `garage-buddy-site.pages.dev` | The privacy and support URLs of the version on sale (1.3.0). Keep it until a version with other URLs is approved |
 
-`garage-buddy.app` DNS moved off DreamHost 2026-08-04: DreamHost's DNS API
-returns `no_such_zone` for newly registered domains until the zone is
-provisioned by hand in their panel. `fulgent.org` is unaffected and stays on
-DreamHost — it's a long-established zone the API can already manage.
+The `garage-buddy.app` records are **proxied** (orange cloud). Proxying
+lets Cloudflare's edge answer with the zone's Universal SSL certificate
+(`garage-buddy.app` and `*.garage-buddy.app`) from the first request, which
+matters because `.app` is on the HSTS preload list: browsers refuse plain
+HTTP, so any gap in certificates makes the site unreachable. (Under GitHub
+Pages the records had to be DNS-only; that rule no longer applies.) The
+GitHub-era records are saved in
+`~/Backups/garage-buddy-app-dns-2026-12-20.json`.
 
-**Cloudflare records must stay DNS-only (grey cloud).** A proxied record breaks
-GitHub's HTTP-01 challenge, so the certificate never issues — and because
-`.app` is HSTS-preloaded, no certificate means the site is flatly unreachable
-rather than merely insecure.
+The zone has Cloudflare's Email Obfuscation on, which rewrites the `mailto:`
+links on the support page into a script-decoded link.
 
-`.app` is on the HSTS preload list, so `garage-buddy.app` is HTTPS-only in
-browsers — there is no plain-HTTP fallback while a certificate is provisioning.
+`web.garage-buddy.app` is the separate web app (`garage-buddy-web` Pages
+project), not this site.
