@@ -20,9 +20,18 @@
 </nav>
 
 <h1>Release Notes</h1>
-<p class="tagline">Current version <strong>1.26.0</strong> &middot; 2026-12-08</p>
+<p class="tagline">Current version <strong>1.26.1</strong> &middot; 2026-12-22</p>
 
 <p class="lede">Everything that changed in Garage Buddy, newest first.</p>
+
+<section class="release">
+  <h2 id="v1-26-1">1.26.1 <span class="ver-date">2026-12-22</span></h2>
+  <h3 class="cat cat-fixed">Fixed</h3>
+  <ul>
+  <li><strong>Receipts scanned from a car's page are named after the receipt.</strong> Only titles, registrations and insurance papers were; a parts order or shop invoice was saved as "Document 2026-12-22". It's now read as a receipt and named for its date and vendor, as Suggest a Name already did.</li>
+  <li><strong>You're told when the AI couldn't read a document.</strong> Suggest a Name said "Read it, but couldn't tell what to call it" even when the request had failed, and a new scan fell back to a generic name without a word. Both now give the reason. The scan is still saved.</li>
+  </ul>
+</section>
 
 <section class="release">
   <h2 id="v1-26-0">1.26.0 <span class="ver-date">2026-12-08</span></h2>
